@@ -64,4 +64,5 @@ Bkz. [Bosch + Pushover kurulum ve MQTT sözleşmesi](docs/BOSCH_PUSHOVER.md). Du
 
 ## ZTE modem durumu
 
-[ZTE MQTT durum sözleşmesi](docs/ZTE_STATUS.md). Salt okunur panel; modem komutu doğrulanana kadar restart tetiklenmez.
+[ZTE MQTT durum sözleşmesi](docs/ZTE_STATUS.md). v1.3.8 firmware, ayrı yetkili MQTT topic ve kullanıcı onayıyla manuel restart destekler. ZTE parolası depoya yüklenmez.
+

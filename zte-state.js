@@ -1,4 +1,4 @@
-/* Read-only modem telemetry. No login, credentials or restart command. */
+/* ZTE modem telemetry and manual-command validation. Router credentials remain on ESP32. */
 (function(root){
   const validTime=v=>Number.isInteger(v)&&v>=1700000000;
   function parseZte(raw){
@@ -12,6 +12,9 @@
          (d.next_restart_ts!==null&&(!validTime(d.next_restart_ts)||d.next_restart_ts<d.ts-30))||
          !['unknown','none','pending','success','failed'].includes(d.last_result))return null;
       if(d.auto_enabled===true&&d.schedule===null)return null;
+      for(const k of ['configured','manual_enabled','busy'])if(k in d&&typeof d[k]!=='boolean')return null;
+      for(const k of ['restart_count','recovery_ms'])if(k in d&&(!Number.isSafeInteger(d[k])||d[k]<0))return null;
+      if('error' in d&&(typeof d.error!=='string'||!/^([a-z0-9_]{1,64})$/.test(d.error)))return null;
       if(d.auto_enabled!==true&&d.next_restart_ts!==null)return null;
       return d;
     }catch{return null;}
@@ -26,6 +29,17 @@
       schedule:data.schedule===null?'—':data.schedule,last:data.last_attempt_ts===null?'—':fmt(data.last_attempt_ts),
       result:results[data.last_result],next:data.next_restart_ts===null?'—':fmt(data.next_restart_ts),fresh:true};
   }
-  if(typeof module!=='undefined')module.exports={parseZte,zteState};
-  else Object.assign(root,{parseZte,zteState});
+  function canRestartZte(data,connected,espOnline,now=Date.now()){
+    const z=zteState(data,connected,espOnline,now);
+    return !!(z.fresh&&data.manual_enabled===true&&data.configured===true&&data.busy===false&&data.state==='online'&&
+      (data.last_attempt_ts===null||Math.floor(now/1000)-data.last_attempt_ts>=600));
+  }
+  function zteRestartPayload(now,nonce){
+    const ts=Math.floor(now/1000);
+    if(!validTime(ts)||String(ts).length!==10||!/^([0-9a-f]{16})$/.test(nonce))throw Error('Geçersiz restart kimliği');
+    return 'RESTART:'+ts+':'+nonce;
+  }
+  if(typeof module!=='undefined')module.exports={parseZte,zteState,canRestartZte,zteRestartPayload};
+  else Object.assign(root,{parseZte,zteState,canRestartZte,zteRestartPayload});
 })(typeof window!=='undefined'?window:globalThis);
+

@@ -9,6 +9,8 @@ const TOPIC_CHECK='ev/wol/pc/check';
 const TOPIC_ESP='ev/wol/esp/status';
 const TOPIC_DISHWASHER='ev/wol/dishwasher/status';
 const TOPIC_ZTE='ev/wol/zte/status';
+const TOPIC_ZTE_COMMAND='ev/wol/zte/command';
+let zteCommandAt=0,zteSending=false;
 let zteData=null,zteDenied=false,zteEnabled=false;
 let dishwasherData=null, dishwasherDenied=false, boschEnabled=false;
 let saved={},credentials=null,client=null,pcStatus=null,espOnline=null,rssi=null;
@@ -57,6 +59,21 @@ function render(){
   $('zteLast').textContent=z.last;
   $('zteResult').textContent=z.result;
   $('zteNext').textContent=z.next;
+  const now=Date.now();
+  if(z.fresh&&zteData.configured===false)$('zteCommandMessage').textContent='ESP32 üzerinde modem yapılandırması gerekli.';
+  else if(z.fresh&&zteData.manual_enabled!==true)$('zteCommandMessage').textContent='Manuel restart için yeni ESP32 firmware gerekli.';
+  else if(zteCommandAt){
+    if(z.fresh&&zteData.last_attempt_ts!==null&&zteData.last_attempt_ts>=Math.floor(zteCommandAt/1000)-5){
+      $('zteCommandMessage').textContent='ESP32 restart denemesini kaydetti. Sonucu yukarıdan takip edin.';
+      zteCommandAt=0;
+    }else if(now-zteCommandAt>90000){
+      $('zteCommandMessage').textContent='ESP32 onayı alınamadı; komutu otomatik tekrarlamıyoruz.';
+      zteCommandAt=0;
+    }
+  }else if(!zteSending&&z.fresh&&zteData.last_attempt_ts!==null&&Math.floor(now/1000)-zteData.last_attempt_ts<600){
+    $('zteCommandMessage').textContent='Yeni restart için 10 dakika güvenlik aralığı.';
+  }
+  $('zteRestart').disabled=!zteEnabled||zteDenied||zteSending||!!zteCommandAt||!canRestartZte(zteData,connected,espOnline,now);
 }
 function parseEspStatus(value){
   const txt=value.trim().toLowerCase();
@@ -163,6 +180,21 @@ $('wake').addEventListener('click',async()=>{
   }catch(err){message('WAKE sonucu kesinleşmedi: '+err.message,true);}
   finally{waking=false;render();}
 });
+$('zteRestart').addEventListener('click',async()=>{
+  if(!zteEnabled||zteDenied||zteSending||zteCommandAt||!client||!canRestartZte(zteData,connected,espOnline))return;
+  if(!window.confirm('Modemi yeniden başlatmak istiyor musunuz? Ev interneti geçici olarak kesilir.'))return;
+  if(!client||!connected||!canRestartZte(zteData,connected,espOnline))return;
+  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');
+  const now=Date.now();
+  zteSending=true;zteCommandAt=now;render();
+  $('zteCommandMessage').textContent='Restart isteği gönderiliyor…';
+  try{
+    await client.publish(TOPIC_ZTE_COMMAND,zteRestartPayload(now,nonce));
+    if(zteCommandAt)$('zteCommandMessage').textContent='Broker komutu aldı. ESP32 onayı bekleniyor; bu henüz restart başarısı değil.';
+  }catch(err){
+    if(zteCommandAt)$('zteCommandMessage').textContent='Gönderim kesinleşmedi. Durumu kontrol edin; otomatik tekrar yok.';
+  }finally{zteSending=false;render();}
+});
 $('settings').addEventListener('click',()=>formVisible($('configForm').hidden));
 $('configForm').addEventListener('submit',e=>{
   e.preventDefault();
@@ -184,7 +216,7 @@ $('configForm').addEventListener('submit',e=>{
   formVisible(false);startClient();
 });
 $('forget').addEventListener('click',()=>{
-  boschEnabled=false;zteEnabled=false;closeClient();credentials=null;saved={username:'iphone_wol',remember:false,boschEnabled:false,zteEnabled:false};
+  boschEnabled=false;zteEnabled=false;zteCommandAt=0;zteSending=false;closeClient();credentials=null;saved={username:'iphone_wol',remember:false,boschEnabled:false,zteEnabled:false};
   try{localStorage.removeItem(SETTINGS_KEY);}catch{}
   $('username').value='iphone_wol';$('password').value='';$('password').placeholder='EMQX iphone_wol şifresi';
   $('remember').checked=false;$('boschEnabled').checked=false;$('zteEnabled').checked=false;formVisible(true);message('Bu cihazdaki MQTT giriş bilgileri silindi.');render();
@@ -206,3 +238,4 @@ credentials=saved.remember&&saved.password?{username:saved.username,password:sav
 formVisible(!credentials);render();
 if(credentials)startClient();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+

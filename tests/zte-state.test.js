@@ -15,3 +15,18 @@ assert.equal(parseZte(JSON.stringify({...data,auto_enabled:false})),null);
 assert.equal(parseZte(JSON.stringify({...data,state:'hacked'})),null);
 assert.equal(parseZte('bad'),null);
 console.log('ZTE status: 12 assertions passed');
+
+
+const {canRestartZte,zteRestartPayload}=require('../zte-state.js');
+const capable={...data,configured:true,manual_enabled:true,busy:false};
+assert.equal(canRestartZte(capable,true,true,now),true);
+assert.equal(canRestartZte(data,true,true,now),false);
+assert.equal(canRestartZte({...capable,busy:true},true,true,now),false);
+assert.equal(canRestartZte({...capable,last_attempt_ts:ts-599},true,true,now),false);
+assert.equal(canRestartZte({...capable,ts:ts-91},true,true,now),false);
+assert.equal(canRestartZte(capable,true,false,now),false);
+assert.equal(canRestartZte({...capable,state:'verifying'},true,true,now),false);
+assert.equal(parseZte(JSON.stringify({...capable,manual_enabled:'yes'})),null);
+assert.equal(zteRestartPayload(now,'0123456789abcdef'),'RESTART:'+ts+':0123456789abcdef');
+assert.throws(()=>zteRestartPayload(now,'abc'));
+console.log('ZTE command: 10 assertions passed');
