@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+require('../mqtt-wss.js');
+const alerts=[];
+const client=new globalThis.MqttWssClient({onError:m=>alerts.push(m)});
+client.connected=true;client.send=()=>{};
+let answer=null;
+client.subscribe(['old/pc','old/esp']);const requiredId=client.packetId;
+client.subscribe(['new/bosch'],v=>answer=v);const optionalId=client.packetId;
+const ack=(id,code)=>client.handle(0x90,Uint8Array.from([id>>8,id&255,code]));
+ack(requiredId,0);ack(optionalId,0x80);
+assert.equal(answer,false);assert.equal(alerts.length,0);
+client.subscribe(['new/bosch'],v=>answer=v);ack(client.packetId,0);assert.equal(answer,true);
+client.subscribe(['old/pc']);ack(client.packetId,0x80);assert.equal(alerts.length,1);
+console.log('Optional subscription test: passed');

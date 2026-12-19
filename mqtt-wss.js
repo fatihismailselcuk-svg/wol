@@ -19,7 +19,7 @@
     constructor({url,username,password,clientId,onConnect,onDisconnect,onMessage,onError}){
       Object.assign(this,{url,username,password,clientId,onConnect,onDisconnect,onMessage,onError});
       this.ws=null;this.connected=false;this.running=false;this.buffer=new Uint8Array(0);
-      this.packetId=0;this.pending=new Map();this.subscriptions=[];
+      this.packetId=0;this.pending=new Map();this.optionalSubscriptions=new Map();this.subscriptions=[];
       this.reconnectTimer=null;this.connectTimer=null;this.pingTimer=null;
       this.lastTraffic=0;this.pingSentAt=0;this.failure='';
     }
@@ -33,7 +33,7 @@
       if(ws){try{if(ws.readyState===WebSocket.OPEN){ws.send(packet(0xE0));}}catch{}try{ws.close();}catch{}}
     }
     nextId(){this.packetId=this.packetId%65535+1;return this.packetId;}
-    rejectPending(reason){for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(Error(reason));}this.pending.clear();}
+    rejectPending(reason){for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(Error(reason));}this.pending.clear();this.optionalSubscriptions.clear();}
     open(){
       if(!this.running || this.ws)return;
       let ws;
@@ -108,7 +108,10 @@
         this.onMessage?.(topic,content,{retain:!!(header&1),qos});
       }else if(type===9){ // SUBACK
         if(body.length<3)throw Error('Geçersiz SUBACK.');
-        if([...body.slice(2)].some(x=>x===0x80))this.notifyError('MQTT durum konularına abonelik reddedildi. Authorization izinlerini kontrol et.');
+        const id=body[0]*256+body[1], ok=![...body.slice(2)].some(x=>x===0x80);
+        const callback=this.optionalSubscriptions.get(id);
+        if(callback){this.optionalSubscriptions.delete(id);callback(ok);}
+        else if(!ok)this.notifyError('MQTT durum konularına abonelik reddedildi. Authorization izinlerini kontrol et.');
       }else if(type===4){ // PUBACK
         if(body.length<2)return;
         const id=body[0]*256+body[1],item=this.pending.get(id);
@@ -116,12 +119,14 @@
       }else if(type===13){this.pingSentAt=0;}
       this.lastTraffic=Date.now();
     }
-    subscribe(topics){
+    subscribe(topics,onResult=null){
       if(!this.connected)throw Error('MQTT bağlı değil.');
       this.subscriptions=topics.slice();
-      const body=[...u16(this.nextId())];
+      const id=this.nextId();
+      const body=[...u16(id)];
       for(const topic of topics)body.push(...str(topic),0); // QoS 0
-      this.send(packet(0x82,body));
+      if(onResult)this.optionalSubscriptions.set(id,onResult);
+      try{this.send(packet(0x82,body));}catch(e){this.optionalSubscriptions.delete(id);throw e;}
     }
     publish(topic,content){ // QoS 1, retain=false
       if(!this.connected)return Promise.reject(Error('MQTT bağlı değil.'));

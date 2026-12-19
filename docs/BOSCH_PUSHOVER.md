@@ -9,7 +9,7 @@ Bu dal Bosch haberleşmesini henüz devreye almaz. Mevcut WOL MQTT komut ve ping
 4. API: https://pushover.net/api — HTTPS POST, sertifika doğrulaması açık.
 
 ## MQTT sözleşmesi
-EMQX mevcut WOL yetkilerini koruyun. Yalnızca `ev/wol/dishwasher/status` için cihaz kullanıcısına publish, PWA kullanıcısına subscribe izni ekleyin. Genel wildcard izni vermeyin. Bu konu read-only; PWA'dan makine kontrolü veya Pushover API anahtarı aktarımı yok.
+EMQX mevcut WOL yetkilerini koruyun. Yalnızca `ev/wol/dishwasher/status` için cihaz kullanıcısına publish, PWA kullanıcısına subscribe izni ekleyin. Genel wildcard izni vermeyin. Bu izinler eklendikten sonra PWA Ayarlar ekranındaki **Bosch MQTT takibi** seçeneğini açıp kaydedin. Varsayılan kapalıdır, böylece eski WOL yetkileriyle PC bağlantısı etkilenmez. Bu konu read-only; PWA'dan makine kontrolü veya Pushover API anahtarı aktarımı yok.
 
 Örnek (UNIX saniye cinsinden ts; güncel cihaz saati kullanılmalı):
 ```json

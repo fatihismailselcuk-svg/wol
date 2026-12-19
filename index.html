@@ -26,13 +26,15 @@
 <button class="wake" id="wake" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5.5a9 9 0 1 0 12 0"/></svg><span id="wakeText">Wake</span></button>
 <p class="info" id="message" role="status" aria-live="polite">Başlamak için bağlantı ayarlarını kaydet.</p>
 </section>
-<section class="dw-panel" aria-label="Bulaşık makinesi durumu"><h2>Bosch bulaşık makinesi</h2><dl><dt>Program</dt><dd id="dwState">Güncel veri bekleniyor</dd><dt>Kapak</dt><dd id="dwDoor">—</dd><dt>Hatırlatma</dt><dd id="dwPending">—</dd><dt>Pushover</dt><dd id="dwPush">—</dd></dl></section>
+<section class="dw-panel" aria-label="Bulaşık makinesi durumu"><h2>Bosch bulaşık makinesi</h2><dl><dt>Program</dt><dd id="dwState">Takip kapalı (Ayarlar)</dd><dt>Kapak</dt><dd id="dwDoor">—</dd><dt>Hatırlatma</dt><dd id="dwPending">—</dd><dt>Pushover</dt><dd id="dwPush">—</dd></dl></section>
 <form class="form" id="configForm" hidden>
 <h2>MQTT bağlantı ayarları</h2>
 <p>EMQX Cloud ile doğrudan ve şifreli bağlantı kurulur. Şifreyi GitHub dosyalarına eklemene gerek yok.</p>
 <div class="broker">Sunucu: <span id="broker"></span> · WSS 8084</div>
 <label for="username">MQTT kullanıcı adı</label><input id="username" type="text" required spellcheck="false" autocapitalize="off" autocomplete="username">
 <label for="password">MQTT şifresi</label><input id="password" type="password" spellcheck="false" autocapitalize="off" autocomplete="current-password">
+<label class="remember" for="boschEnabled"><input id="boschEnabled" type="checkbox"><span>Bosch MQTT takibi</span></label>
+<p class="subnote">EMQX üzerinde Bosch durum konusu için izin eklendikten sonra etkinleştirin. Pushover anahtarları ESP32 üzerinde kalır.</p>
 <label class="remember" for="remember"><input id="remember" type="checkbox"><span>Bu cihazda giriş bilgilerini hatırla</span></label>
 <p class="subnote">Hatırlama seçilirse şifre bu cihazın tarayıcı depolamasında tutulur. Paylaşılan cihazlarda işaretleme.</p>
 <button class="save" type="submit">Kaydet ve bağlan</button>
