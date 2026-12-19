@@ -7,6 +7,8 @@ const TOPIC_WAKE='ev/wol/command';
 const TOPIC_PC='ev/wol/pc/status';
 const TOPIC_CHECK='ev/wol/pc/check';
 const TOPIC_ESP='ev/wol/esp/status';
+const TOPIC_DISHWASHER='ev/wol/dishwasher/status';
+let dishwasherData=null;
 let saved={},credentials=null,client=null,pcStatus=null,espOnline=null,rssi=null;
 let connected=false,waking=false,lastReceived=0,lastStatusRetained=false,clientSerial=0;
 let pcFresh=false,lastPcReplyAt=0,checkTimer=null;
@@ -37,6 +39,11 @@ function render(){
     connected?'Güncel PC ping yanıtı bekleniyor':'MQTT bağlantısı yok';
   $('connection').textContent=connected?'MQTT bağlı':credentials?(navigator.onLine===false?'Telefon çevrimdışı':'MQTT bağlanıyor…'):'MQTT ayarları gerekli';
   $('connection').classList.toggle('live',connected);
+  const dw=dishwasherState(dishwasherData,connected,espOnline);
+  $('dwState').textContent=dw.state;
+  $('dwDoor').textContent=dw.door;
+  $('dwPending').textContent=dw.pending;
+  $('dwPush').textContent=dw.push;
 }
 function parseEspStatus(value){
   const txt=value.trim().toLowerCase();
@@ -64,6 +71,7 @@ function closeClient(){
   stopChecking();
   clientSerial++;
   if(client){client.stop();client=null;}
+  dishwasherData=null;
   connected=false;espOnline=null;pcStatus=null;rssi=null;lastReceived=0;lastStatusRetained=false;pcFresh=false;lastPcReplyAt=0;
   render();
 }
@@ -76,19 +84,22 @@ function startClient(){
     url:WSS_URL,username:credentials.username,password:credentials.password,clientId:randomClientId(),
     onConnect(){
       if(serial!==clientSerial)return;
+      dishwasherData=null;
       connected=true;pcStatus=null;espOnline=null;rssi=null;pcFresh=false;lastPcReplyAt=0;
       message('MQTT baglandi. PC icin ilk ping kontrolu isteniyor…');
-      instance.subscribe([TOPIC_PC,TOPIC_ESP]);
+      instance.subscribe([TOPIC_PC,TOPIC_ESP,TOPIC_DISHWASHER]);
       requestPcCheck();
       stopChecking();
       checkTimer=setInterval(()=>{
         if(lastPcReplyAt && Date.now()-lastPcReplyAt>25000){pcFresh=false;render();}
         requestPcCheck();
+        render(); // Expire stale dishwasher status even without new MQTT messages.
       },10000);
       render();
     },
     onDisconnect(reason){
       if(serial!==clientSerial)return;
+      dishwasherData=null;
       stopChecking();connected=false;pcStatus=null;espOnline=null;rssi=null;pcFresh=false;lastPcReplyAt=0;
       message(reason||'MQTT bağlantısı kesildi; tekrar bağlanılıyor.',true);
       render();
@@ -102,6 +113,7 @@ function startClient(){
         if(meta?.retain||!['ON','OFF'].includes(value))pcFresh=false;
         else {pcFresh=true;lastPcReplyAt=Date.now();}
       } else if(topic===TOPIC_ESP){parseEspStatus(payload);}
+      else if(topic===TOPIC_DISHWASHER){dishwasherData=parseDishwasher(payload);render();return;}
       else return;
       lastReceived=Date.now();lastStatusRetained=!!meta?.retain;
       if(!waking){

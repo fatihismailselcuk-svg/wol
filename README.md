@@ -55,3 +55,8 @@ Bu sürüm `ESP32_WOL_EMQX_v1_1_IsteklePing.ino` ile eşleşir. PWA görünürke
 - iPhone uygulaması **arka plana geçince MQTT bağlantısını kapatır**, yeniden açılınca şifre hâlâ bellekteyse tekrar bağlanıp retained durumları alır. iOS'ta arka planda sürekli WebSocket tutmak güvenilir değildir.
 - İnternet erişimi ve MQTT TLS sertifikası gerekli. Tarayıcı ve EMQX arasındaki WSS bağlantısı `8084` portunu kullanır.
 - MQTT üzerinden gerçek bağlantı kullanıcı şifresi olmadan doğrulanamaz. Kod MQTT paket ve UI durum işleyişiyle yerel test edilmiştir; yayınlandıktan sonra telefon + ESP32 ile son test yapılmalıdır.
+
+
+## Bosch / Pushover hazırlığı
+
+Bkz. [Bosch + Pushover kurulum ve MQTT sözleşmesi](docs/BOSCH_PUSHOVER.md). Durum paneli salt okunurdur; Pushover anahtarları depoda tutulmaz. Bosch canlı durum doğrulaması tamamlanana kadar otomatik bildirim devre dışıdır.
