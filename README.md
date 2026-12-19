@@ -60,3 +60,8 @@ Bu sürüm `ESP32_WOL_EMQX_v1_1_IsteklePing.ino` ile eşleşir. PWA görünürke
 ## Bosch / Pushover hazırlığı
 
 Bkz. [Bosch + Pushover kurulum ve MQTT sözleşmesi](docs/BOSCH_PUSHOVER.md). Durum paneli salt okunurdur; Pushover anahtarları depoda tutulmaz. Bosch canlı durum doğrulaması tamamlanana kadar otomatik bildirim devre dışıdır.
+
+
+## ZTE modem durumu
+
+[ZTE MQTT durum sözleşmesi](docs/ZTE_STATUS.md). Salt okunur panel; modem komutu doğrulanana kadar restart tetiklenmez.

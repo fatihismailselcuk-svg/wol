@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const {parseZte,zteState}=require('../zte-state.js');
+const now=Date.now(),ts=Math.floor(now/1000);
+const data={v:1,ts,state:'online',auto_enabled:true,schedule:'04:00',last_attempt_ts:ts-3600,last_result:'success',next_restart_ts:ts+3600};
+const parsed=parseZte(JSON.stringify(data));assert.deepEqual(parsed,data);
+assert.equal(zteState(parsed,true,true,now).result,'Başarılı');
+assert.equal(zteState(parsed,true,true,now).schedule,'04:00');
+assert.equal(zteState({...parsed,ts:ts-91},true,true,now).fresh,false);
+assert.equal(zteState({...parsed,ts:ts+31},true,true,now).fresh,false);
+assert.equal(zteState(parsed,true,false,now).fresh,false);
+assert.equal(zteState(null,true,true,now).schedule,'04:00 (plan)');
+assert.equal(parseZte(JSON.stringify({...data,schedule:'25:00'})),null);
+assert.equal(parseZte(JSON.stringify({...data,last_attempt_ts:ts+31})),null);
+assert.equal(parseZte(JSON.stringify({...data,auto_enabled:false})),null);
+assert.equal(parseZte(JSON.stringify({...data,state:'hacked'})),null);
+assert.equal(parseZte('bad'),null);
+console.log('ZTE status: 12 assertions passed');
