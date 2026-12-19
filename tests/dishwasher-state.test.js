@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {parseDishwasher,dishwasherState}=require('../dishwasher-state.js');
+const now=Date.now(), ts=Math.floor(now/1000);
+const data={v:1,ts,state:'unknown',door:'unknown',clean_pending:false,pushover:'ready'};
+assert.equal(parseDishwasher('invalid'),null);
+assert.equal(parseDishwasher(JSON.stringify({...data,door:'maybe'})),null);
+assert.equal(dishwasherState(parseDishwasher(JSON.stringify(data)),true,true,now).push,'Hazır');
+assert.equal(dishwasherState({...data,ts:ts-91},true,true,now).fresh,false);
+assert.equal(dishwasherState({...data,ts:ts+31},true,true,now).fresh,false);
+assert.equal(dishwasherState(data,true,false,now).fresh,false);
+assert.equal(dishwasherState(data,false,true,now).fresh,false);
+assert.equal(dishwasherState({...data,state:'finished',door:'closed',clean_pending:true},true,true,now).pending,'Boşaltılmayı bekliyor');
+console.log('PWA: 8 assertions passed');

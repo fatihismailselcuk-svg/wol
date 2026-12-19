@@ -1,0 +1,6 @@
+# Private device profiles and credentials must never be committed.
+arduino_secrets.h
+PushoverConfig.h
+*.local.json
+.env
+.env.*

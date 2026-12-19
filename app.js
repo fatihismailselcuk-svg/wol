@@ -7,6 +7,8 @@ const TOPIC_WAKE='ev/wol/command';
 const TOPIC_PC='ev/wol/pc/status';
 const TOPIC_CHECK='ev/wol/pc/check';
 const TOPIC_ESP='ev/wol/esp/status';
+const TOPIC_DISHWASHER='ev/wol/dishwasher/status';
+let dishwasherData=null, dishwasherDenied=false, boschEnabled=false;
 let saved={},credentials=null,client=null,pcStatus=null,espOnline=null,rssi=null;
 let connected=false,waking=false,lastReceived=0,lastStatusRetained=false,clientSerial=0;
 let pcFresh=false,lastPcReplyAt=0,checkTimer=null;
@@ -16,6 +18,8 @@ try{localStorage.removeItem('pc-wake-settings-v1');}catch{}
 $('broker').textContent=BROKER;
 $('username').value=saved.username||'iphone_wol';
 $('remember').checked=saved.remember===true;
+boschEnabled=saved.boschEnabled===true;
+$('boschEnabled').checked=boschEnabled;
 $('password').placeholder=saved.remember&&saved.password?'Şifre kayıtlı (değiştirmek için yaz)':'EMQX iphone_wol şifresi';
 function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('error',error);}
 function formVisible(show){$('configForm').hidden=!show;$('settings').setAttribute('aria-expanded',String(show));}
@@ -37,6 +41,11 @@ function render(){
     connected?'Güncel PC ping yanıtı bekleniyor':'MQTT bağlantısı yok';
   $('connection').textContent=connected?'MQTT bağlı':credentials?(navigator.onLine===false?'Telefon çevrimdışı':'MQTT bağlanıyor…'):'MQTT ayarları gerekli';
   $('connection').classList.toggle('live',connected);
+  const dw=dishwasherState(dishwasherData,connected,espOnline);
+  $('dwState').textContent=!boschEnabled?'Takip kapalı (Ayarlar)':dishwasherDenied?'MQTT izni gerekli':dw.state;
+  $('dwDoor').textContent=dw.door;
+  $('dwPending').textContent=dw.pending;
+  $('dwPush').textContent=dw.push;
 }
 function parseEspStatus(value){
   const txt=value.trim().toLowerCase();
@@ -64,6 +73,7 @@ function closeClient(){
   stopChecking();
   clientSerial++;
   if(client){client.stop();client=null;}
+  dishwasherData=null;dishwasherDenied=false;
   connected=false;espOnline=null;pcStatus=null;rssi=null;lastReceived=0;lastStatusRetained=false;pcFresh=false;lastPcReplyAt=0;
   render();
 }
@@ -76,19 +86,27 @@ function startClient(){
     url:WSS_URL,username:credentials.username,password:credentials.password,clientId:randomClientId(),
     onConnect(){
       if(serial!==clientSerial)return;
+      dishwasherData=null;dishwasherDenied=false;
       connected=true;pcStatus=null;espOnline=null;rssi=null;pcFresh=false;lastPcReplyAt=0;
       message('MQTT baglandi. PC icin ilk ping kontrolu isteniyor…');
       instance.subscribe([TOPIC_PC,TOPIC_ESP]);
+      if(boschEnabled)instance.subscribe([TOPIC_DISHWASHER],ok=>{
+        if(serial!==clientSerial)return;
+        dishwasherDenied=!ok;
+        render();
+      });
       requestPcCheck();
       stopChecking();
       checkTimer=setInterval(()=>{
         if(lastPcReplyAt && Date.now()-lastPcReplyAt>25000){pcFresh=false;render();}
         requestPcCheck();
+        render(); // Expire stale dishwasher status even without new MQTT messages.
       },10000);
       render();
     },
     onDisconnect(reason){
       if(serial!==clientSerial)return;
+      dishwasherData=null;dishwasherDenied=false;
       stopChecking();connected=false;pcStatus=null;espOnline=null;rssi=null;pcFresh=false;lastPcReplyAt=0;
       message(reason||'MQTT bağlantısı kesildi; tekrar bağlanılıyor.',true);
       render();
@@ -102,6 +120,7 @@ function startClient(){
         if(meta?.retain||!['ON','OFF'].includes(value))pcFresh=false;
         else {pcFresh=true;lastPcReplyAt=Date.now();}
       } else if(topic===TOPIC_ESP){parseEspStatus(payload);}
+      else if(topic===TOPIC_DISHWASHER){dishwasherData=parseDishwasher(payload);render();return;}
       else return;
       lastReceived=Date.now();lastStatusRetained=!!meta?.retain;
       if(!waking){
@@ -137,7 +156,8 @@ $('configForm').addEventListener('submit',e=>{
   const password=entered||fallback;
   if(!username||!password){message('MQTT kullanıcı adı ve şifresini gir.',true);return;}
   credentials={username,password};
-  saved={username,remember:$('remember').checked};
+  boschEnabled=$('boschEnabled').checked;
+  saved={username,remember:$('remember').checked,boschEnabled};
   if(saved.remember)saved.password=password;
   try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(saved));}
   catch{message('Bilgiler cihazda saklanamadı; bu oturumda kullanılacak.',true);}
@@ -146,10 +166,10 @@ $('configForm').addEventListener('submit',e=>{
   formVisible(false);startClient();
 });
 $('forget').addEventListener('click',()=>{
-  closeClient();credentials=null;saved={username:'iphone_wol',remember:false};
+  boschEnabled=false;closeClient();credentials=null;saved={username:'iphone_wol',remember:false,boschEnabled:false};
   try{localStorage.removeItem(SETTINGS_KEY);}catch{}
   $('username').value='iphone_wol';$('password').value='';$('password').placeholder='EMQX iphone_wol şifresi';
-  $('remember').checked=false;formVisible(true);message('Bu cihazdaki MQTT giriş bilgileri silindi.');render();
+  $('remember').checked=false;$('boschEnabled').checked=false;formVisible(true);message('Bu cihazdaki MQTT giriş bilgileri silindi.');render();
 });
 $('refresh').addEventListener('click',()=>{
   if(!credentials){formVisible(true);message('Önce MQTT bağlantı bilgilerini gir.');return;}
