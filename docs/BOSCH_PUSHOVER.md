@@ -11,3 +11,7 @@ TLS sessions for Bosch, ZTE and Pushover are guarded to prioritize WOL/MQTT and 
 ## Finish time (v1.3.10)
 
 Optional MQTT v1 field `finished_at_ts`: UTC Unix seconds of a verified Run → Finished observation, or null when unknown. The ESP32 retains it in RAM through appliance auto-off and door opening, clears it on a new run, and never invents a time after restart or across a data gap. The PWA displays it in Europe/Istanbul time; while running it displays an estimate based on telemetry timestamp + remaining seconds. Older firmware remains compatible but cannot provide the actual completion time. Empty error lists (including the length/list envelope) show Hata yok; unknown data is not reported as error-free.
+
+## Pushover finish time (v1.3.11)
+
+Each clean notification and its 10-minute repeats include the original observed completion time as `HH:mm` in Türkiye time (UTC+03:00). When the completion time is unknown, the message says `Bilinmiyor`. The timestamp is captured in the queued request, not recalculated at delivery. Test notifications are unchanged. The PWA and MQTT contract require no changes.
