@@ -54,6 +54,8 @@ function render(){
   $('dwPush').textContent=dw.push;
   $('dwProgram').textContent=dw.program;
   $('dwRemaining').textContent=dw.remaining;
+  $('dwFinishLabel').textContent=dw.finishLabel;
+  $('dwFinish').textContent=dw.finish;
   $('dwProgressText').textContent=dw.progress===null?'—':'%'+dw.progress;
   $('dwProgress').hidden=dw.progress===null;
   $('dwProgress').value=dw.progress===null?0:dw.progress;

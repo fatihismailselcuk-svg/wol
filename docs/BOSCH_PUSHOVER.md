@@ -7,3 +7,7 @@ Retained status only: `ev/wol/dishwasher/status`. Enable Bosch tracking in PWA s
 The machine clears ActiveProgram and automatically powers off after a completed cycle. The firmware caches the last active program and shows 100%/0 min while clean pending, not the reset default duration. A new running cycle or verified open door cancels pending; a transport interruption suppresses notifications until fresh data returns. No completion inferred from an initial Finished snapshot. Pushover immediate and every 10 minutes after API success while door closed; failures retry after 5 min. ESP reset can discard pending state; no history is fabricated.
 
 TLS sessions for Bosch, ZTE and Pushover are guarded to prioritize WOL/MQTT and free heap. Real integrated card testing remains required.
+
+## Finish time (v1.3.10)
+
+Optional MQTT v1 field `finished_at_ts`: UTC Unix seconds of a verified Run → Finished observation, or null when unknown. The ESP32 retains it in RAM through appliance auto-off and door opening, clears it on a new run, and never invents a time after restart or across a data gap. The PWA displays it in Europe/Istanbul time; while running it displays an estimate based on telemetry timestamp + remaining seconds. Older firmware remains compatible but cannot provide the actual completion time. Empty error lists (including the length/list envelope) show Hata yok; unknown data is not reported as error-free.

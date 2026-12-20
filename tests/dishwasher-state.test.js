@@ -18,7 +18,7 @@ assert.equal(shown.remaining,'19 dk');
 assert.equal(shown.progress,85);
 assert.equal(shown.phase,'Son durulama');
 assert.equal(shown.filter,'Temizlik gerekli');
-assert.equal(shown.errors,'Yok');
+assert.equal(shown.errors,'Hata yok');
 assert.equal(shown.count,'—');
 assert.equal(parseDishwasher(JSON.stringify({...live,progress:101})),null);
 assert.equal(parseDishwasher(JSON.stringify({...live,remaining_s:-1})),null);
@@ -28,3 +28,25 @@ assert.equal(dishwasherState({...live,state:'idle',remaining_s:7560},true,true,n
 assert.equal(dishwasherState({...live,state:'finished',clean_pending:true,power_on:false,progress:100,remaining_s:0},true,true,now).remaining,'0 dk');
 assert.equal(dishwasherState({...live,state:'finished',clean_pending:true,power_on:false,progress:100,remaining_s:0},true,true,now).pending,'Boşaltılmayı bekliyor');
 console.log('Extended Bosch panel: 14 assertions passed');
+
+const sampleTs=Date.parse('2026-12-20T12:30:00Z')/1000;
+const sample={...live,ts:sampleTs,remaining_s:1200,error_codes:'{"length":0,"list":[]}'};
+const show=(overrides={},at=sampleTs*1000)=>dishwasherState(parseDishwasher(JSON.stringify({...sample,...overrides})),true,true,at);
+assert.equal(show().errors,'Hata yok');
+assert.equal(show({error_codes:'{"length":2,"list":["E:15","E:24"]}'}).errors,'E:15 · E:24');
+assert.equal(show({error_codes:'{"length":1,"list":[{"errorCode":1234}]}'}).errors,'1234');
+assert.equal(show({error_codes:'{"length":1,"list":[]}'}).errors,'Hata verisi okunamadı');
+assert.equal(show({error_codes:null}).errors,'—');
+assert.equal(show().finishLabel,'Tahmini bitiş');
+assert.match(show().finish,/20[.]12[.]2026.*15:50/);
+assert.equal(show({},sampleTs*1000+30000).finish,show().finish); // not based on browser refresh time
+assert.equal(show({remaining_s:0}).finish,'—');
+assert.equal(show({state:'finished',remaining_s:0}).finish,'—');
+const done={state:'finished',remaining_s:0,finished_at_ts:sampleTs-600};
+assert.match(show(done).finish,/20[.]12[.]2026.*15:20/);
+assert.equal(show({...done,state:'idle',door:'open'}).finish,show(done).finish);
+assert.equal(show({...done,state:'idle'}).finishLabel,'Son bitiş saati');
+assert.equal(show({...done,source_online:false}).finish,'—');
+assert.equal(show({...done,finished_at_ts:sampleTs+1}).fresh,false);
+assert.equal(show(done,sampleTs*1000+91000).fresh,false);
+console.log('Error display and finish time: 16 assertions passed');
