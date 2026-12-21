@@ -30,3 +30,21 @@ assert.equal(parseZte(JSON.stringify({...capable,manual_enabled:'yes'})),null);
 assert.equal(zteRestartPayload(now,'0123456789abcdef'),'RESTART:'+ts+':0123456789abcdef');
 assert.throws(()=>zteRestartPayload(now,'abc'));
 console.log('ZTE command: 10 assertions passed');
+
+const newData={...data,today_restart_count:3,retry_count:2,internet_state:'online'};
+const show=(v,at=now)=>zteState(parseZte(JSON.stringify(v)),true,true,at);
+assert.equal(show(newData).today,'3');
+assert.equal(show(newData).internet,'Erişim doğrulandı');
+assert.equal(show(data).today,'—'); // legacy firmware
+assert.equal(show(data).internet,'—');
+assert.equal(show({...newData,today_restart_count:0}).today,'0');
+assert.equal(show({...newData,today_restart_count:null}).today,'—');
+assert.equal(parseZte(JSON.stringify({...newData,today_restart_count:-1})),null);
+assert.equal(parseZte(JSON.stringify({...newData,retry_count:4})),null);
+assert.equal(parseZte(JSON.stringify({...newData,internet_state:'invalid'})),null);
+assert.equal(show({...newData,ts:ts-91}).today,'—');
+const midnight=Date.parse('2026-12-22T00:00:00+03:00')/1000;
+const prev={...newData,ts:midnight-1,last_attempt_ts:midnight-60,next_restart_ts:midnight+4*3600};
+assert.equal(show(prev,midnight*1000).today,'—'); // never show yesterday's count as today's
+assert.equal(show({...prev,ts:midnight,today_restart_count:0},midnight*1000).today,'0');
+console.log('ZTE daily count + WAN telemetry: 12 assertions passed');

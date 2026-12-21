@@ -14,6 +14,9 @@
       if(d.auto_enabled===true&&d.schedule===null)return null;
       for(const k of ['configured','manual_enabled','busy'])if(k in d&&typeof d[k]!=='boolean')return null;
       for(const k of ['restart_count','recovery_ms'])if(k in d&&(!Number.isSafeInteger(d[k])||d[k]<0))return null;
+      if(d.today_restart_count!=null&&(!Number.isSafeInteger(d.today_restart_count)||d.today_restart_count<0||d.today_restart_count>4294967295))return null;
+      if('retry_count' in d&&(!Number.isInteger(d.retry_count)||d.retry_count<0||d.retry_count>3))return null;
+      if('internet_state' in d&&!['unknown','checking','online','offline'].includes(d.internet_state))return null;
       if('error' in d&&(typeof d.error!=='string'||!/^([a-z0-9_]{1,64})$/.test(d.error)))return null;
       if(d.auto_enabled!==true&&d.next_restart_ts!==null)return null;
       return d;
@@ -22,10 +25,13 @@
   const fmt=t=>new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(t*1000));
   function zteState(data,connected,espOnline,now=Date.now()){
     if(!connected||espOnline!==true||!data||now-data.ts*1000>90000||data.ts*1000-now>30000)
-      return {state:'Güncel veri bekleniyor',auto:'—',schedule:'04:00 (plan)',last:'—',result:'—',next:'—',fresh:false};
+      return {state:'Güncel veri bekleniyor',auto:'—',schedule:'04:00 (plan)',last:'—',result:'—',next:'—',today:'—',internet:'—',fresh:false};
     const states={unknown:'Bilinmiyor',online:'Çevrimiçi',offline:'Çevrimdışı',restarting:'Restart sürüyor',verifying:'Bağlantı doğrulanıyor'};
     const results={unknown:'Bilinmiyor',none:'Henüz denenmedi',pending:'Bekleniyor',success:'Başarılı',failed:'Başarısız'};
-    return {state:states[data.state],auto:data.auto_enabled===null?'Bilinmiyor':data.auto_enabled?'Etkin':'Kapalı',
+    const wan={unknown:'Bilinmiyor',checking:'Kontrol ediliyor',online:'Erişim doğrulandı',offline:'Erişim yok'};
+    const localDay=t=>Math.floor((t+10800)/86400);
+    const today=data.today_restart_count!=null&&localDay(data.ts)===localDay(Math.floor(now/1000))?String(data.today_restart_count):'—';
+    return {today,internet:wan[data.internet_state]||'—',state:states[data.state],auto:data.auto_enabled===null?'Bilinmiyor':data.auto_enabled?'Etkin':'Kapalı',
       schedule:data.schedule===null?'—':data.schedule,last:data.last_attempt_ts===null?'—':fmt(data.last_attempt_ts),
       result:results[data.last_result],next:data.next_restart_ts===null?'—':fmt(data.next_restart_ts),fresh:true};
   }

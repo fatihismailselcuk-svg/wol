@@ -71,6 +71,8 @@ function render(){
   $('zteSchedule').textContent=z.schedule;
   $('zteLast').textContent=z.last;
   $('zteResult').textContent=z.result;
+  $('zteToday').textContent=z.today;
+  $('zteInternet').textContent=z.internet;
   $('zteNext').textContent=z.next;
   const now=Date.now();
   if(z.fresh&&zteData.configured===false)$('zteCommandMessage').textContent='ESP32 üzerinde modem yapılandırması gerekli.';
